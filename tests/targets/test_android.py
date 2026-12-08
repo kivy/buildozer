@@ -521,3 +521,64 @@ class TestTargetAndroid:
                 ]
             )
         ]
+
+    def call_install_android_packages(self, available_build_tools):
+        """
+        Call _install_android_packages() on a fresh SDK (no build-tools
+        installed) where `sdkmanager --list` offers `available_build_tools`.
+        Return the mocked _android_update_sdk() method.
+        """
+        sdk_dir = os.path.join(self.temp_dir.name, "android-sdk")
+        target_android = init_target(self.temp_dir, {"android.sdk_path": sdk_dir})
+        target_android.buildozer.state = mock.MagicMock()
+        sdkmanager_list = "\n".join(
+            [
+                "Available Packages:",
+                "  Path | Version | Description",
+                "  ------- | ------- | -------",
+            ]
+            + [
+                "  build-tools;{v} | {v} | Android SDK Build-Tools".format(v=v)
+                for v in available_build_tools
+            ]
+        )
+        with patch_target_android("_sdkmanager") as m_sdkmanager, \
+                patch_target_android("_android_update_sdk") as m_android_update_sdk, \
+                patch_target_android("_check_aidl"), \
+                patch_buildops_file_exists() as m_file_exists:
+            m_sdkmanager.return_value = (sdkmanager_list, "", 0)
+            m_file_exists.return_value = True
+            target_android._install_android_packages()
+        return m_android_update_sdk
+
+    def test_install_android_packages_skips_prerelease_build_tools(self):
+        """
+        A pre-release (e.g. build-tools;38.0.0-rc1) must not be picked over
+        the latest stable build-tools: its normalized version (38.0.0rc1) is
+        not a valid sdkmanager package id, so nothing gets installed.
+        """
+        m_android_update_sdk = self.call_install_android_packages(
+            ["36.1.0", "37.0.0-rc2", "37.0.0", "38.0.0-rc1"]
+        )
+        assert m_android_update_sdk.call_args_list == [
+            mock.call("platform-tools"),
+            mock.call("--update"),
+            mock.call("build-tools;37.0.0"),
+        ]
+
+    def test_check_aidl_skips_prerelease_build_tools(self):
+        """
+        With a stable and a pre-release build-tools folder installed, aidl is
+        looked up in the stable one: the pre-release folder (38.0.0-rc1) does
+        not match its normalized version (38.0.0rc1).
+        """
+        sdk_dir = os.path.join(self.temp_dir.name, "android-sdk")
+        for folder in ["37.0.0", "38.0.0-rc1"]:
+            os.makedirs(os.path.join(sdk_dir, "build-tools", folder))
+        target_android = init_target(self.temp_dir, {"android.sdk_path": sdk_dir})
+        with patch_buildops_checkbin() as m_checkbin, patch_buildops_cmd() as m_cmd:
+            m_cmd.return_value.return_code = 1
+            target_android._check_aidl(None)
+        aidl_cmd = os.path.join(
+            os.path.realpath(sdk_dir), "build-tools", "37.0.0", "aidl")
+        assert m_checkbin.call_args_list == [mock.call("Aidl", aidl_cmd)]
