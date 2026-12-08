@@ -541,7 +541,10 @@ class TargetAndroid(Target):
             self.logger.error(
                 'Unable to find the latest version for {}'.format(join(*args)))
             return parse("0")
-        return max(versions)
+        # Prefer stable versions: a pre-release folder (e.g. "38.0.0-rc1")
+        # does not match its normalized version string (38.0.0rc1).
+        stable_versions = [v for v in versions if not v.is_prerelease]
+        return max(stable_versions or versions)
 
     def _find_latest_package(self, packages, key):
         package_versions = []
@@ -591,7 +594,13 @@ class TargetAndroid(Target):
         if not available_v_build_tools:
             self.logger.error('Did not find any build tools available to download')
 
-        latest_v_build_tools = sorted(available_v_build_tools)[-1]
+        # Prefer stable build tools: a pre-release such as
+        # "build-tools;38.0.0-rc1" is normalized by packaging to 38.0.0rc1,
+        # which is not a valid sdkmanager package id.
+        stable_v_build_tools = [
+            v for v in available_v_build_tools if not v.is_prerelease]
+        latest_v_build_tools = sorted(
+            stable_v_build_tools or available_v_build_tools)[-1]
         if latest_v_build_tools > installed_v_build_tools:
             if not skip_upd:
                 self._android_update_sdk(f"build-tools;{latest_v_build_tools}")
