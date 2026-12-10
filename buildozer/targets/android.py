@@ -21,9 +21,8 @@ DEFAULT_ANDROID_NDK_VERSION = '28c'
 
 import ast
 from glob import glob
-import io
 from os import environ
-from os.path import exists, join, realpath, expanduser, basename, relpath
+from os.path import exists, join, realpath, expanduser, basename
 from platform import architecture
 import re
 import shlex
@@ -45,6 +44,7 @@ from packaging.version import parse
 DEPRECATED_TOKENS = (
     ('app', 'android.sdk'),
     ('app', 'android.ant_path'),
+    ('app', 'android.library_references'),
 )
 
 # Default SDK tag to download. This is not a configurable option
@@ -1081,9 +1081,6 @@ class TargetAndroid(Target):
                     join(self.buildozer.root_dir, fn),
                     join(dist_dir, 'libs', lib_dir, basename(fn)))
 
-        # update the project.properties libraries references
-        self._update_libraries_references(dist_dir)
-
         # generate the whitelist if needed
         self._generate_whitelist(dist_dir)
 
@@ -1305,57 +1302,6 @@ class TargetAndroid(Target):
             u'APK {0} available in the bin directory'.format(artifact_dest))
         self.buildozer.state['android:latestapk'] = artifact_dest
         self.buildozer.state['android:latestmode'] = self.build_mode
-
-    def _update_libraries_references(self, dist_dir):
-        # ensure the project.properties exist
-        project_fn = join(dist_dir, 'project.properties')
-
-        if not buildops.file_exists(project_fn):
-            content = [
-                'target=android-{}\n'.format(self.android_api),
-                'APP_PLATFORM={}\n'.format(self.android_minapi)]
-        else:
-            with io.open(project_fn, encoding='utf-8') as fd:
-                content = fd.readlines()
-
-        # extract library reference
-        references = []
-        for line in content[:]:
-            if not line.startswith('android.library.reference.'):
-                continue
-            content.remove(line)
-
-        # convert our references to relative path
-        app_references = self.buildozer.config.getlist(
-            'app', 'android.library_references', [])
-        source_dir = realpath(expanduser(self.buildozer.config.get(
-            'app', 'source.dir', fallback='.')))
-        for cref in app_references:
-            # get the full path of the current reference
-            ref = realpath(join(source_dir, cref))
-            if not buildops.file_exists(ref):
-                self.logger.error(
-                    'Invalid library reference (path not found): {}'.format(
-                        cref))
-                sys.exit(1)
-            # get a relative path from the project file
-            ref = relpath(ref, realpath(expanduser(dist_dir)))
-            # ensure the reference exists
-            references.append(ref)
-
-        # recreate the project.properties
-        with io.open(project_fn, 'w', encoding='utf-8') as fd:
-
-            try:
-                fd.writelines((line.decode('utf-8') for line in content))
-            except Exception:
-                fd.writelines(content)
-            if content and not content[-1].endswith(u'\n'):
-                fd.write(u'\n')
-            for index, ref in enumerate(references):
-                fd.write(u'android.library.reference.{}={}\n'.format(index + 1, ref))
-
-        self.logger.debug('project.properties updated')
 
     @property
     def serials(self):
