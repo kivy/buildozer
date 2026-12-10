@@ -12,7 +12,6 @@ WSL = 'microsoft' in uname()[2].lower()
 
 ANDROID_API = '36'
 ANDROID_MINAPI = '24'
-APACHE_ANT_VERSION = '1.9.4'
 
 # This constant should *not* be updated, it is used only in the case
 # that python-for-android cannot provide a recommendation, which in
@@ -33,7 +32,6 @@ from sys import platform, executable
 from time import sleep
 import traceback
 
-import packaging.version
 import pexpect
 
 import buildozer.buildops as buildops
@@ -44,7 +42,10 @@ from packaging.version import parse
 
 
 # buildozer.spec tokens that used to exist but are now ignored
-DEPRECATED_TOKENS = (('app', 'android.sdk'), )
+DEPRECATED_TOKENS = (
+    ('app', 'android.sdk'),
+    ('app', 'android.ant_path'),
+)
 
 # Default SDK tag to download. This is not a configurable option
 # because it doesn't seem to matter much, it is normally correct to
@@ -255,17 +256,6 @@ class TargetAndroid(Target):
                     'android-ndk-r{0}'.format(version))
 
     @property
-    def apache_ant_dir(self):
-        directory = expanduser(self.buildozer.config.get(
-            'app', 'android.ant_path', fallback=''))
-        if directory:
-            return realpath(directory)
-        version = self.buildozer.config.get('app', 'android.ant',
-                                                   fallback=APACHE_ANT_VERSION)
-        return join(self.buildozer.global_platform_dir,
-                    'apache-ant-{0}'.format(version))
-
-    @property
     def sdkmanager_path(self):
         sdk_manager_name = (
             'sdkmanager.bat'
@@ -318,14 +308,6 @@ class TargetAndroid(Target):
             "app", "android.adb_args", fallback="")
         self.adb_args = shlex.split(adb_args)
 
-        # Need to add internally-installed ant to path for external tools
-        # (like adb) to use
-        self.buildozer.environ['PATH'] = os.pathsep.join(
-            [
-                join(self.apache_ant_dir, 'bin'),
-                self.buildozer.environ['PATH'],
-            ])
-
         buildops.checkbin('Git (git)', 'git')
         buildops.checkbin('Cython (cython)', 'cython')
         buildops.checkbin('Java compiler (javac)', self.javac_cmd)
@@ -361,29 +343,6 @@ class TargetAndroid(Target):
             return join(self.buildozer.environ['JAVA_HOME'], 'bin', s)
         else:
             return s
-
-    def _install_apache_ant(self):
-        ant_dir = self.apache_ant_dir
-        if buildops.file_exists(ant_dir):
-            self.logger.info('Apache ANT found at {0}'.format(ant_dir))
-            return ant_dir
-
-        if not os.path.exists(ant_dir):
-            os.makedirs(ant_dir)
-
-        self.logger.info('Android ANT is missing, downloading')
-        archive = 'apache-ant-{0}-bin.tar.gz'.format(APACHE_ANT_VERSION)
-        url = 'https://archive.apache.org/dist/ant/binaries/'
-        buildops.download(
-            url,
-            archive,
-            cwd=ant_dir)
-        buildops.file_extract(
-            archive,
-            cwd=ant_dir,
-            env=self.buildozer.environ)
-        self.logger.info('Apache ANT installation done.')
-        return ant_dir
 
     def _install_android_sdk(self):
         sdk_dir = self.android_sdk_dir
@@ -650,7 +609,6 @@ class TargetAndroid(Target):
 
     def install_platform(self):
         self._install_p4a()
-        self._install_apache_ant()
         self._install_android_sdk()
         self._install_android_ndk()
         self._install_android_packages()
@@ -1320,40 +1278,18 @@ class TargetAndroid(Target):
             # maybe the hook fail because the apk is not
             pass
 
-        build_tools_versions = os.listdir(join(self.android_sdk_dir, "build-tools"))
-        build_tools_versions = sorted(
-            build_tools_versions, key=packaging.version.parse
-        )
-        build_tools_version = build_tools_versions[-1]
-        gradle_files = ["build.gradle", "gradle", "gradlew"]
-        is_gradle_build = build_tools_version >= "25.0" and any(
-            (exists(join(dist_dir, x)) for x in gradle_files))
         packagename = config.get('app', 'package.name')
 
-        if is_gradle_build:
-            # on gradle build, the apk use the package name, and have no version
-            packagename_src = basename(dist_dir)  # gradle specifically uses the folder name
-            artifact = u'{packagename}-{mode}.{artifact_format}'.format(
-                packagename=packagename_src, mode=mode, artifact_format=self.artifact_format)
-            if self.artifact_format == "apk":
-                artifact_dir = join(dist_dir, "build", "outputs", "apk", mode_sign)
-            elif self.artifact_format == "aab":
-                artifact_dir = join(dist_dir, "build", "outputs", "bundle", mode_sign)
-            elif self.artifact_format == "aar":
-                artifact_dir = join(dist_dir, "build", "outputs", "aar")
-
-        else:
-            # on ant, the apk use the title, and have version
-            bl = u'\'" ,'
-            apptitle = config.get('app', 'title')
-            if hasattr(apptitle, 'decode'):
-                apptitle = apptitle.decode('utf-8')
-            apktitle = ''.join([x for x in apptitle if x not in bl])
-            artifact = u'{title}-{version}-{mode}.apk'.format(
-                title=apktitle,
-                version=version,
-                mode=mode)
-            artifact_dir = join(dist_dir, "bin")
+        # gradle names the artifact after the dist folder, without the version
+        packagename_src = basename(dist_dir)
+        artifact = u'{packagename}-{mode}.{artifact_format}'.format(
+            packagename=packagename_src, mode=mode, artifact_format=self.artifact_format)
+        if self.artifact_format == "apk":
+            artifact_dir = join(dist_dir, "build", "outputs", "apk", mode_sign)
+        elif self.artifact_format == "aab":
+            artifact_dir = join(dist_dir, "build", "outputs", "bundle", mode_sign)
+        elif self.artifact_format == "aar":
+            artifact_dir = join(dist_dir, "build", "outputs", "aar")
 
         artifact_dest = u'{packagename}-{version}-{arch}-{mode}.{artifact_format}'.format(
             packagename=packagename, mode=mode, version=version,
