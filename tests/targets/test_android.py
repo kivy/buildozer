@@ -62,22 +62,15 @@ def call_build_package(target_android):
         buildozer_dir=buildozer.buildozer_dir)
     )
 
-    with patch_target_android('_update_libraries_references') as m_update_libraries_references, \
-         patch_target_android('_generate_whitelist') as m_generate_whitelist, \
+    with patch_target_android('_generate_whitelist') as m_generate_whitelist, \
          mock.patch('buildozer.targets.android.TargetAndroid.execute_build_package') as m_execute_build_package, \
-         mock.patch('buildozer.targets.android.buildops.file_copy') as m_copyfile, \
-         mock.patch('buildozer.targets.android.os.listdir') as m_listdir:
-        m_listdir.return_value = ['30.0.0-rc2']
+         mock.patch('buildozer.targets.android.buildops.file_copy') as m_copyfile:
         target_android.build_package()
 
-    assert m_listdir.call_count == 1
-    assert m_update_libraries_references.call_args_list == [
-        mock.call(expected_dist_dir)
-    ]
     assert m_generate_whitelist.call_args_list == [mock.call(expected_dist_dir)]
     assert m_copyfile.call_args_list == [
         mock.call(
-            '{expected_dist_dir}/bin/MyApplication-0.1-debug.apk'.format(
+            '{expected_dist_dir}/build/outputs/apk/debug/myapp-debug.apk'.format(
                 expected_dist_dir=expected_dist_dir
             ),
             '{bin_dir}/myapp-0.1-arm64-v8a_armeabi-v7a-debug.apk'.format(bin_dir=buildozer.bin_dir),
@@ -150,11 +143,9 @@ class TestTargetAndroid:
     def test_check_requirements(self):
         """Basic tests for the check_requirements() method."""
         target_android = init_target(self.temp_dir)
-        buildozer = target_android.buildozer
         assert not hasattr(target_android, "adb_executable")
         assert not hasattr(target_android, "adb_args")
         assert not hasattr(target_android, "javac_cmd")
-        assert "PATH" in buildozer.environ
         with patch_buildops_checkbin() as m_checkbin:
             target_android.check_requirements()
         assert m_checkbin.call_args_list == [
@@ -167,10 +158,6 @@ class TestTargetAndroid:
         assert target_android.adb_args == []
         assert target_android.javac_cmd == "javac"
         assert target_android.keytool_cmd == "keytool"
-        assert buildozer.environ["PATH"].startswith(
-            os.path.join(
-                target_android.apache_ant_dir, "bin")
-        )
 
     def test_check_configuration_tokens(self):
         """Basic tests for the check_configuration_tokens() method."""

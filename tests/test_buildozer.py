@@ -10,13 +10,12 @@ import pytest
 import buildozer as buildozer_module
 from buildozer import Buildozer
 from io import StringIO
-from sys import platform
 import tempfile
 from unittest import mock
 from unittest.mock import PropertyMock
 
 from buildozer.targets.android import (
-    TargetAndroid, DEFAULT_ANDROID_NDK_VERSION, MSG_P4A_RECOMMENDED_NDK_ERROR
+    DEFAULT_ANDROID_NDK_VERSION, MSG_P4A_RECOMMENDED_NDK_ERROR
 )
 
 
@@ -116,34 +115,6 @@ class TestBuildozer(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 buildozer.run_command(args)
         assert mock_stdout.getvalue() == 'Unknown command/target {}\n'.format(command)
-
-    @unittest.skipIf(
-        platform == "win32",
-        "Test can't handle when resulting path is normalised on Windows")
-    def test_android_ant_path(self):
-        """
-        Verify that the selected ANT path is being used from the spec file
-        """
-        my_ant_path = '/my/ant/path'
-
-        buildozer = Buildozer(filename=self.default_specfile_path(), target='android')
-        buildozer.config.set('app', 'android.ant_path', my_ant_path)  # Set ANT path
-        target = TargetAndroid(buildozer=buildozer)
-
-        # Mock first run
-        with mock.patch('buildozer.buildops.download') as download, \
-                mock.patch('buildozer.buildops.file_extract') as m_file_extract, \
-                mock.patch('os.makedirs'):
-            ant_path = target._install_apache_ant()
-        assert m_file_extract.call_args_list == [
-            mock.call(mock.ANY, cwd='/my/ant/path', env=mock.ANY)]
-        assert ant_path == my_ant_path
-        assert download.call_args_list == [
-            mock.call("https://archive.apache.org/dist/ant/binaries/", mock.ANY, cwd=my_ant_path)]
-        # Mock ant already installed
-        with mock.patch('buildozer.buildops.file_exists', return_value=True):
-            ant_path = target._install_apache_ant()
-        assert ant_path == my_ant_path
 
     def test_p4a_recommended_ndk_version_default_value(self):
         self.set_specfile_log_level(self.specfile.name, 1)

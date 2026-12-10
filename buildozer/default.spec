@@ -129,9 +129,6 @@ fullscreen = 0
 # (str) Android SDK directory (if empty, it will be automatically downloaded.)
 #android.sdk_path =
 
-# (str) ANT directory (if empty, it will be automatically downloaded.)
-#android.ant_path =
-
 # (bool) If True, then skip trying to update the Android SDK
 # This can be useful to avoid excess Internet downloads or save time
 # when an update is due and you just want to test/build your package
@@ -269,10 +266,6 @@ fullscreen = 0
 
 # (list) Android application meta-data to set (key=value format)
 #android.meta_data =
-
-# (list) Android library project to add (will be added in the
-# project.properties automatically.)
-#android.library_references =
 
 # (list) Android shared libraries which will be added to AndroidManifest.xml using <uses-library> tag
 #android.uses_library =
