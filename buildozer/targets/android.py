@@ -625,7 +625,7 @@ class TargetAndroid(Target):
         v_build_tools = self._read_version_subdir(self.android_sdk_dir,
                                                   'build-tools')
         aidl_cmd = join(self.android_sdk_dir, 'build-tools',
-                        str(v_build_tools), 'aidl')
+                        str(v_build_tools).replace("rc", "-rc"), 'aidl')
         buildops.checkbin('Aidl', aidl_cmd)
         returncode = buildops.cmd(
             [aidl_cmd],
