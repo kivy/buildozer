@@ -49,6 +49,7 @@ requirements = python3,kivy
 # requirements.source.kivy = ../../kivy
 
 # (str) Presplash of the application
+# (on Android, android.presplash_lottie takes priority over this)
 #presplash.filename = %(source.dir)s/data/presplash.png
 
 # (str) Icon of the application
@@ -95,6 +96,7 @@ fullscreen = 0
 # see https://lottiefiles.com/ for examples and https://airbnb.design/lottie/
 # for general documentation.
 # Lottie files can be created using various tools, like Adobe After Effect or Synfig.
+# If this is set, presplash.filename is ignored.
 #android.presplash_lottie = "path/to/lottie/file.json"
 
 # (str) Adaptive icon of the application (used if Android API level is 26+ at runtime)

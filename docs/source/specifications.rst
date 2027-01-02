@@ -127,6 +127,10 @@ Section [app]
   scaled, or anything on the device. If you provide a too-large image, it might
   not fit on small screens.
 
+  On Android, you can use a Lottie animation instead by setting
+  ``android.presplash_lottie`` to the path of a Lottie JSON file. If both are
+  set, the animation is used and ``presplash.filename`` is ignored.
+
 - :class:`icon.filename`: String, icon of your application.
 
   The icon of your application. It must be a PNG of 512x512 size to be able to
